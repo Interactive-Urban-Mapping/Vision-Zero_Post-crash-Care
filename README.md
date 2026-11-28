@@ -1,16 +1,18 @@
 # Vision Zero Post-crash Care Webmap
 
-This interactive tool was developed for the study **“A Decision-Intelligence Framework for Resilient Emergency Response to Motor Vehicle Collisions within Vision Zero Post-Crash Care.”** It supports the exploration of fire service allocation in Toronto, considering both motor vehicle collisions (MVCs) and non-MVC responsibilities. [Launch the Vision Zero Post-crash Care webmap](https://interactive-urban-mapping.github.io/Vision-Zero_Post-crash-Care/).
+This interactive tool was developed for the study **“A Decision-Intelligence Framework for Resilient Emergency Response to Motor Vehicle Collisions within Vision Zero Post-Crash Care.”** It supports the exploration of fire service allocation in Toronto, considering both motor vehicle collisions (MVCs) and Non-MVC responsibilities. [Launch the Vision Zero Post-crash Care webmap](https://interactive-urban-mapping.github.io/Vision-Zero_Post-crash-Care/).
 
 Users can inspect existing incident and response conditions, compare historical and machine-learning-informed allocation scenarios, and examine travel time, capacity utilization, multi-path accessibility, weighted travel-time coverage, and MVC path entropy. A browser-based manual solver also supports exploratory allocation using user-selected objective weights and upper workload limits; its results are approximate.
 
-![Vision Zero tool showing historical Scenario 3 station allocation and scenario analysis](docs/images/vision-zero-app.jpg)
+![Vision Zero tool showing Toronto incident locations and city context statistics](docs/images/vision-zero-app.png)
 
-*Historical allocation workspace showing the Scenario 3 MVC allocation map and scenario analysis controls.*
+*City context workspace showing MVC incidents, fire stations, and existing travel and response time statistics.*
 
 ## How it works
 
 Choose an incident type and an allocation scenario to display its map layers. Use the scenario analysis controls to compare station workloads, travel times, accessibility, and coverage. The manual solver lets you adjust objective weights and workload limits to explore alternative allocations.
+
+Station comparisons show territory and average free-flow travel-time changes against existing service areas, with CSV and GeoJSON exports. The optional 3D view uses a muted basemap and shows buildings from zoom 14.
 
 The app runs in the browser using React and MapLibre. It loads the included map layers and analysis inputs; the manual allocation solver also runs in the browser.
 
@@ -24,7 +26,7 @@ The app runs in the browser using React and MapLibre. It loads the included map 
 
 ## Run locally
 
-Requirements: Node.js 20 or newer and npm. When cloning the repository, install Git LFS and run `git lfs pull` from the repository root to download the map assets.
+Requirements: Node.js 24 or newer and npm. When cloning the repository, install Git LFS and run `git lfs pull` from the repository root to download the map assets.
 
 ```powershell
 cd frontend
@@ -33,6 +35,8 @@ npm run dev
 ```
 
 Open the local address printed by Vite. The browser-ready layers are included under `frontend/public/layers`, so no data-preparation step is required.
+
+Run `npm test` from `frontend` to check service-area comparisons and manual allocation constraints.
 
 ## Build for deployment
 
