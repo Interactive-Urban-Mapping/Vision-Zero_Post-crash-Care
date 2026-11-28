@@ -2267,6 +2267,8 @@ export function App() {
 
         <aside className="results">
 
+          {workspace === "manual" && !manualResult && <p className="small" role="status">{isRunning ? "Running optimizer… Results will appear here when ready." : "Click “Run weighted scenario” on the left to show results here."}</p>}
+
           {analysisState === "loading" && <p className="small" role="status">Loading analysis…</p>}
           {analysisState === "error" && <div className="load-feedback" role="alert"><p>Could not load analysis data. Check your connection and try again.</p><button type="button" onClick={() => setAnalysisAttempt(value => value + 1)}>Retry analysis</button></div>}
           {workspace === "context" ? (
