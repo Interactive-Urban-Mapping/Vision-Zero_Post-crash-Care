@@ -998,8 +998,6 @@ function MapPanel({
     }
   }, [comparisonOverlay, mapReady, visibleLayers, manualResult]);
 
-  const [showDataInfo, setShowDataInfo] = useState(false);
-
   const [basemapMode, setBasemapMode] = useState<BasemapMode>("osm");
 
   const [basemapMenuOpen, setBasemapMenuOpen] = useState(false);
@@ -1413,15 +1411,7 @@ function MapPanel({
 
       <div className="map" ref={mapNode} aria-label="Interactive scenario map" />
 
-      <div className="map-control-stack">
-
-        <button type="button" className="map-icon-button map-info-button" onClick={() => setShowDataInfo((value) => !value)} title="Show data information">
-
-          <span aria-hidden="true">i</span>
-
-          <span className="sr-only">Show data information</span>
-
-        </button>
+      <div className="map-control-stack" role="group" aria-label="Map view controls">
 
         <button type="button" className="map-icon-button" onClick={onReset} title="Reset map to the opening layer state">
 
@@ -1440,24 +1430,6 @@ function MapPanel({
         </button>
 
       </div>
-
-      {showDataInfo && (
-
-        <div className="map-info-popover" role="status">
-
-          <span className="info-icon" aria-hidden="true">i</span>
-
-          <div className="map-info-links">
-
-            <span>Data Information: <a href="https://open.toronto.ca/" target="_blank" rel="noopener noreferrer">City of Toronto Open Portal</a></span>
-
-            <span>Vision Zero: <a href="https://www.toronto.ca/services-payments/streets-parking-transportation/road-safety/vision-zero/safety-measures-and-mapping/" target="_blank" rel="noopener noreferrer">Safety Measures and Mapping</a></span>
-
-          </div>
-
-        </div>
-
-      )}
 
       <div className={`basemap-control ${basemapMenuOpen ? "open" : ""}`}>
 
