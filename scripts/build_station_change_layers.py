@@ -1,4 +1,4 @@
-"""Build every Historical scenario's station comparison map from the published analysis.
+"""Build Historical, RF and XGB station comparison maps from revised analysis.
 
 Run from any directory: python scripts/build_station_change_layers.py
 No optimization or baseline values are recomputed.
@@ -29,22 +29,23 @@ def build():
                 for f in read('fire_stations.geojson')['features']
                 if int(f['properties']['STATION10']) != 0}
     allocation_layers = [layer for layer in manifest['layers']
-                         if layer.get('workspace') == 'historical'
+                         if layer.get('workspace') in ('historical', 'ml')
                          and layer['id'].endswith('_mvc') and not layer['id'].endswith('_non_mvc')]
-    assert len(allocation_layers) == 4, 'Expected four Historical scenarios'
+    assert len(allocation_layers) == 12, 'Expected four Historical, four RF and four XGB scenarios'
     manifest['layers'] = [layer for layer in manifest['layers'] if not layer['id'].endswith('_station_changes')]
     for allocation in allocation_layers:
         workspace = allocation['workspace']
         scenario = allocation['scenario']
         number = int(scenario.split()[1].split('.')[0])
-        variant = 'Historical'
+        variant = 'Historical' if workspace == 'historical' else scenario.split()[-1]
         rows = [row for row in analysis[workspace]['stationChange']
                 if row['scenario'].split(':', 1)[0] == scenario]
         assert rows, f'Missing station comparisons: {scenario}'
         by_station = {str(row['station']): row for row in rows}
         assert len(by_station) == len(rows), f'Duplicate stations: {scenario}'
         assert set(by_station) <= set(stations), f'Unknown station: {scenario}'
-        layer_id = f'allocation_historical_s{number}_station_changes'
+        layer_id = (f'allocation_historical_s{number}_station_changes' if workspace == 'historical'
+                    else f'allocation_ml_{variant.lower()}_s{number}_station_changes')
         features = []
         for station, geometry in sorted(stations.items(), key=lambda item: int(item[0])):
             row = by_station.get(station, {})
@@ -67,9 +68,10 @@ def build():
             kind='circle', url=f'/layers/{layer_id}.geojson', color='#64748b', colorBy='Status',
             colorMap={'Improved':'#2ca02c', 'Worsened':'#eab308', 'Unchanged':'#64748b', 'No MVC demand for comparison':'#94a3b8'},
             sizeBy='Abs_Change', opacity=0.9, featureCount=len(features), workspace=workspace,
-            scenario=scenario, scenarioTitle=allocation['scenarioTitle']))
+            scenario=scenario, scenarioTitle=allocation['scenarioTitle'],
+            allocationRevision=allocation.get('allocationRevision', '2026-11-28')))
         print(f'{variant} S{number}: {len(features)} stations, {sum(f["properties"]["Improvement_sec"] is not None for f in features)} comparable')
-    (LAYERS / 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n', encoding='utf-8')
+    (LAYERS / 'manifest.json').write_text(json.dumps(manifest, separators=(',', ':'))+'\n', encoding='utf-8')
 
 if __name__ == '__main__':
     build()

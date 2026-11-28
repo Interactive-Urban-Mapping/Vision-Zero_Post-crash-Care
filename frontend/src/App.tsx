@@ -1,3 +1,4 @@
+import { addStationChangeSymbols, isStationChangeLayer, StationChangeSymbol } from "./stationChangeSymbols";
 import { MAP_STYLE, BUILDING_3D_LAYER_ID, BUILDING_3D_MIN_ZOOM, allocationLayerPrefix, manualAllocationSourceIds } from "./mapConfig";
 import { popupHtml, stationComparisonPopup } from "./mapPopups";
 import type { StationPopupContext } from "./comparison";
@@ -178,6 +179,12 @@ function allocationScenarioGroups(layers: LayerDefinition[]) {
 
   });
 
+  // Keep each model's station arrows with its allocation and grid layers.
+  const modelOrder = (layer: LayerDefinition) => layer.id.startsWith("allocation_ml_xgb_") ? 1 : 0;
+  for (const scenarioLayers of Object.values(groups)) {
+    scenarioLayers.sort((a, b) => modelOrder(a) - modelOrder(b));
+  }
+
   return Object.entries(groups);
 
 }
@@ -256,6 +263,11 @@ function addLayer(map: Map, layer: LayerDefinition) {
 
     map.addSource(layer.id, { type: "geojson", data: layer.url });
 
+  }
+
+  if (isStationChangeLayer(layer.id)) {
+    addStationChangeSymbols(map, layer.id, layer.opacity);
+    return;
   }
 
   if (layer.kind === "fill") {
@@ -440,7 +452,7 @@ function addLayer(map: Map, layer: LayerDefinition) {
 
 function setLayerVisibility(map: Map, layer: LayerDefinition, visible: boolean) {
 
-  [`${layer.id}-fill`, `${layer.id}-line`, `${layer.id}-circle`, `${layer.id}-label`, `${layer.id}-raster`].forEach((id) => {
+  [`${layer.id}-fill`, `${layer.id}-line`, `${layer.id}-circle`, `${layer.id}-symbol`, `${layer.id}-label`, `${layer.id}-raster`].forEach((id) => {
 
     if (map.getLayer(id)) {
 
@@ -483,10 +495,16 @@ function bringReferenceLayersToFront(map: Map) {
   bringIncidentPointsToFront(map);
 
   bringFireStationsToFront(map);
+  // Keep change symbols visible above the ordinary station dots.
+  for (const layer of map.getStyle().layers) {
+    if (layer.id.endsWith("_station_changes-symbol")) map.moveLayer(layer.id);
+  }
 
 }
 
 function renderedLayerIds(layer: LayerDefinition) {
+
+  if (isStationChangeLayer(layer.id)) return [`${layer.id}-symbol`];
 
   if (layer.kind === "raster") return [];
 
@@ -782,7 +800,9 @@ function MapLegend({
 
             <h3>{layer.label}</h3>
 
-            {layer.sizeBy && <p className="legend-stretch">Circle size: absolute travel-time change. Classes: ≤10, &gt;10–30, &gt;30–60, and &gt;60 seconds.</p>}
+            {(layer.id.endsWith("_mvc_freeflow_change") || isStationChangeLayer(layer.id)) && <p className="legend-stretch">Revised allocation vs existing-service baseline. Free-flow travel time, excluding dispatch and turnout.</p>}
+
+            {layer.sizeBy && <p className="legend-stretch">{isStationChangeLayer(layer.id) ? "Arrow direction: down = faster, up = slower. Symbol size:" : "Circle size:"} absolute travel-time change. Classes: ≤10, &gt;10–30, &gt;30–60, and &gt;60 seconds.</p>}
 
             {layer.legend?.type === "ramp" ? (
 
@@ -822,7 +842,7 @@ function MapLegend({
 
                   <span className="legend-item" key={`${layer.id}-${item.label}`}>
 
-                    <span className={layer.kind === "line" ? "legend-line" : "legend-swatch"} style={{ background: layer.kind === "line" ? undefined : item.color, borderColor: item.color }} />
+                    {isStationChangeLayer(layer.id) ? <StationChangeSymbol status={item.label} /> : <span className={layer.kind === "line" ? "legend-line" : "legend-swatch"} style={{ background: layer.kind === "line" ? undefined : item.color, borderColor: item.color }} />}
 
                     <span>{item.label}</span>
 
@@ -1145,7 +1165,7 @@ function MapPanel({
 
   useEffect(() => {
 
-    if (!map.current) return;
+    if (!map.current || !mapReady) return;
 
     const currentMap = map.current;
 
@@ -1245,11 +1265,11 @@ function MapPanel({
 
     };
 
-    if (currentMap.isStyleLoaded()) updateManualLayer();
+    // Source refreshes can make isStyleLoaded() false after the one-time load event.
+    // mapReady tracks initialization, so results can be applied during those refreshes.
+    updateManualLayer();
 
-    else currentMap.once("load", updateManualLayer);
-
-  }, [manualResult, manualVisible]);
+  }, [manualResult, manualVisible, mapReady]);
 
   useEffect(() => {
 
@@ -1305,7 +1325,7 @@ function MapPanel({
 
       const features = currentMap.queryRenderedFeatures(event.point, { layers: activeLayerIds });
 
-      const feature = features.find(item => item.source === "fire_stations") ?? features[0];
+      const feature = features.find(item => isStationChangeLayer(String(item.source))) ?? features.find(item => item.source === "fire_stations") ?? features[0];
       popup?.remove();
       comparisonPopup.current?.remove();
       clearHighlight();
