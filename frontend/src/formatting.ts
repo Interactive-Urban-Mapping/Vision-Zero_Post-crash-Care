@@ -47,7 +47,7 @@ export function attributeLabel(key: string) {
 
     INCIDENT_N: "Incident ID", Final_Inci: "Incident type", Incident_S: "Station area", Incident_W: "Ward",
 
-    Response_T: "Response time (sec)", Service_Ti: "Service time (sec)",
+    Response_T: "Recorded response time (sec)", Service_Ti: "Service time (sec)",
 
     Allocated_Station: "Allocated station", Unique_Incidents: "Incident count", Grid_Total_Incidents: "Incident count",
 
@@ -55,17 +55,17 @@ export function attributeLabel(key: string) {
 
     FreeFlow_Time_sec: "Free-flow travel time (sec)", Average_FreeFlow_Time_sec: "Average free-flow travel time (sec)",
 
-    Baseline_FreeFlow_Time_sec: "Baseline travel time (sec)", FreeFlow_Change_sec: "Travel-time change (sec)",
+    Baseline_FreeFlow_Time_sec: "Existing free-flow travel (sec)", Optimized_FreeFlow_Time_sec: "Revised free-flow travel (sec)", FreeFlow_Change_sec: "Change: revised − existing (sec)",
 
-    Average_Response_Time_sec_GridBased: "Average response time (sec)", Median_Response_Time_sec_GridBased: "Median response time (sec)",
+    Average_Response_Time_sec_GridBased: "Average recorded response (sec)", Median_Response_Time_sec_GridBased: "Median recorded response (sec)",
 
     Allocated_Service_Workload_sec: "Allocated service workload (sec)", Average_Service_Time_sec: "Average service time (sec)",
 
     Effective_Path_Count_Under240: "MVC paths within 240 sec", Average_Effective_Path_Count_Under240: "Weighted average MVC paths",
 
-    Average_Paths_Weighting: "Path weighting", Baseline_MVC_Avg_sec: "Baseline MVC travel time (sec)", Scenario_MVC_Avg_sec: "Scenario MVC travel time (sec)",
+    Average_Paths_Weighting: "Path weighting", Baseline_MVC_Avg_sec: "Existing MVC free-flow average (sec)", Scenario_MVC_Avg_sec: "Revised MVC free-flow average (sec)",
 
-    Improvement_sec: "Improvement (sec)", Improvement_pct: "Improvement (%)", Abs_Change: "Absolute change (sec)",
+    Improvement_sec: "Improvement: existing − revised (sec)", Improvement_pct: "Improvement (%)", Abs_Change: "Absolute change (sec)",
 
     Shape_Area: "Area (m²)", Shape_Length: "Boundary length (m)", Grid_Area_m2: "Grid area (m²)", SUM: "Total predicted demand",
 

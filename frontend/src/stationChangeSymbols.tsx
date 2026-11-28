@@ -41,7 +41,7 @@ export function addStationChangeSymbols(map: Map, source: string, opacity: numbe
   });
 }
 
-export function StationChangeSymbol({ status }: { status: string }) {
+export function StationChangeSymbol({ status, size = 18 }: { status: string; size?: number }) {
   const symbol = symbols.find(item => item.status === status) ?? symbols[3];
-  return <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden="true" style={{ flexShrink: 0 }}><path d={symbol.path} fill={symbol.color} stroke="#fff" strokeWidth="3" strokeLinejoin="round" /></svg>;
+  return <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ flexShrink: 0 }}><path d={symbol.path} fill={symbol.color} stroke="#fff" strokeWidth="3" strokeLinejoin="round" /></svg>;
 }

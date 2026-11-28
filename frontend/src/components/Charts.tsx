@@ -74,7 +74,7 @@ function ScenarioTravelComparison({ rows }: { rows: TravelTimeRow[] }) {
     <div className="travel-metric-picker" role="group" aria-label="Travel-time measure">
       {metrics.map(m=><button key={m.key} type="button" aria-pressed={metric===m.key} onClick={()=>setMetric(m.key)}>{m.label}</button>)}
     </div>
-    <p className="chart-note">Travel time (sec). All scenarios use the same scale; lower values indicate shorter travel times.</p>
+    <p className="chart-note">Weighted average modeled free-flow travel time (sec). Lower is faster; all scenarios use the same scale. Excludes traffic delays, dispatch and crew turnout.</p>
     {(rows.some(row=>row.scenario.toUpperCase().includes("RF")) ? ["RF","XGB"] : ["Historical"]).map(variant=>{
       const group=variant==="Historical" ? rows : rows.filter(r=>r.scenario.toUpperCase().includes(variant));
       const baseline=group.find(r=>r.scenario.toLowerCase().includes("existing condition"));
@@ -185,7 +185,7 @@ export function TravelTimeChart({ rows }: { rows: TravelTimeRow[] }) {
 
     <div className="chart-block radar-block">
 
-      <svg className="radar-chart" viewBox="0 0 320 320" role="img" aria-label="Average travel time radar chart">
+      <svg className="radar-chart" viewBox="0 0 320 320" role="img" aria-label="Weighted average modeled free-flow travel time radar chart">
 
         {tickValues.map((tick) => (
 
@@ -275,7 +275,7 @@ export function TravelTimeChart({ rows }: { rows: TravelTimeRow[] }) {
 
         ))}
 
-        <span className="chart-note">Radar scale spans {minValue}–{tickMax} sec in 10-sec intervals; lower travel time plots closer to the center.</span>
+        <span className="chart-note">Weighted average modeled free-flow travel time, excluding traffic delays, dispatch and crew turnout. Scale: {minValue}–{tickMax} sec in 10-sec intervals; faster travel plots closer to the center.</span>
 
       </div>
 

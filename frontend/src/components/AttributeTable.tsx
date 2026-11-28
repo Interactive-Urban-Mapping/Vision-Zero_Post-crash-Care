@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LayerDefinition, GeoJsonFeature, GeoJsonCollection } from "../types";
 import { attributeLabel, displayAttribute, isFireStationZero } from "../formatting";
+import { layerDisplayName } from "../layerLabels";
 
 export function AttributeTable({ layer, isOpen, onClose }: { layer: LayerDefinition | null; isOpen: boolean; onClose: () => void }) {
 
@@ -68,7 +69,7 @@ export function AttributeTable({ layer, isOpen, onClose }: { layer: LayerDefinit
 
           <p className="eyebrow">Attribute table</p>
 
-          <h2>{layer.label}</h2>
+          <h2>{layerDisplayName(layer)}</h2>
 
         </div>
 

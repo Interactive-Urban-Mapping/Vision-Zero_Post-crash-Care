@@ -1,12 +1,21 @@
-import { addStationChangeSymbols, isStationChangeLayer, StationChangeSymbol } from "./stationChangeSymbols";
+import { addStationChangeSymbols, isStationChangeLayer } from "./stationChangeSymbols";
+import { StationChangeLegend } from "./components/StationChangeLegend";
 import { MAP_STYLE, BUILDING_3D_LAYER_ID, BUILDING_3D_MIN_ZOOM, allocationLayerPrefix, manualAllocationSourceIds } from "./mapConfig";
 import { popupHtml, stationComparisonPopup } from "./mapPopups";
+import { freeFlowChangeColorExpression, isFreeFlowChangeLayer } from "./freeFlowChange";
+import { FreeFlowChangeLegend } from "./components/FreeFlowChangeLegend";
+import { isResponseTimeLayer, responseTimeBands, responseTimeCategory, responseTimeColorExpression } from "./responseTime";
+import { ResponseTimeLegend } from "./components/ResponseTimeLegend";
+import { isPredictionLayer } from "./predictionLayers";
+import { PredictionLegend } from "./components/PredictionLegend";
 import type { StationPopupContext } from "./comparison";
 import { ScenarioComparison } from "./components/ScenarioComparison";
 import type { GeoJsonCollection } from "./types";
 import type { Workspace, BasemapMode, Study, LayerDefinition, TravelTimeRow, ContextInfoData, AnalysisData } from "./types";
 import { isStationZeroLabel, stationSortValue, averageNumbers, numericValue, manualWeightedAverage, displayLabel } from "./formatting";
 import { AttributeTable } from "./components/AttributeTable";
+import { TimeDefinitions } from "./components/TimeDefinitions";
+import { layerDisplayName } from "./layerLabels";
 import { valueLabel, CoverageLineChart, TravelTimeChart, StationAnalysisChart, ManualScenarioSummary, ManualStationAnalysisChart, ScenarioBarChart, ExistingMetricLineChart } from "./components/Charts";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -37,7 +46,7 @@ const workspaceCopy: Record<Workspace, { title: string; description: string }> =
 
   context: {
 
-    title: "City context",
+    title: "City Context",
 
     description: "",
 
@@ -94,6 +103,10 @@ const defaultVisibleLayerIds: Record<Workspace, string[]> = {
 };
 
 const openingVisibleLayerIds = new Set(["city_boundary", "fire_stations"]);
+
+const isTimeGridLayer = (id: string) => isFreeFlowChangeLayer(id) || isResponseTimeLayer(id);
+const isQuantitativeSurface = (id: string) => isTimeGridLayer(id) || isPredictionLayer(id);
+const hasThematicFill = (layer: LayerDefinition) => layer.kind === "raster" || (layer.kind === "fill" && layer.opacity > 0);
 
 function layerWorkspace(layer: LayerDefinition): Workspace {
 
@@ -153,13 +166,13 @@ function scenarioModelDescription(workspace: Workspace) {
 
   if (workspace === "historical") {
 
-    return "Compare workload bands of 90–110% or 80–120%, with up to 250 or 500 MVC paths within 240 seconds. Travel times are severity weighted. Station 335 is exempt from the minimum workload; all upper limits remain. Assignments are limited to the fastest station plus five minutes.";
+    return "Workload bands: 90–110% or 80–120%; up to 250 or 500 MVC paths within 240 s. Severity-weighted travel times. Station 335: no minimum workload; all upper limits apply. Travel limit: fastest station travel time + 5 min.";
 
   }
 
   if (workspace === "ml") {
 
-    return "Compare territory area bands of 90–110% or 80–120%, with up to 250 or 500 MVC paths within 240 seconds. Travel times and path averages are weighted by predicted demand. Station 335 is exempt from the minimum area; all upper limits remain. Assignments are limited to the fastest station plus five minutes.";
+    return "Territory area bands: 90–110% or 80–120%; up to 250 or 500 MVC paths within 240 s. Travel and path averages weighted by predicted demand. Station 335: no minimum area; all upper limits apply. Travel limit: fastest station travel time + 5 min.";
 
   }
 
@@ -249,7 +262,10 @@ function addLayer(map: Map, layer: LayerDefinition) {
 
         source: layer.id,
 
-        paint: { "raster-opacity": layer.opacity },
+        paint: {
+          "raster-opacity": isPredictionLayer(layer.id) ? 1 : layer.opacity,
+          ...(isPredictionLayer(layer.id) ? { "raster-resampling": "nearest" as const } : {}),
+        },
 
       });
 
@@ -274,7 +290,11 @@ function addLayer(map: Map, layer: LayerDefinition) {
 
     const quantileValue = layer.colorRampBy ? ["to-number", ["get", layer.colorRampBy], 0] : null;
 
-    const fillColor = layer.colorRampBy && layer.legend?.type === "quantile"
+    const fillColor = isFreeFlowChangeLayer(layer.id)
+      ? freeFlowChangeColorExpression()
+      : isResponseTimeLayer(layer.id)
+      ? responseTimeColorExpression(layer.id)
+      : layer.colorRampBy && layer.legend?.type === "quantile"
 
       ? [
 
@@ -728,7 +748,7 @@ function legendItems(layer: LayerDefinition) {
 
   }
 
-  return [{ label: layer.label, color: layer.lineColor ?? layer.color ?? "#64748b" }];
+  return [{ label: layerDisplayName(layer), color: layer.lineColor ?? layer.color ?? "#64748b" }];
 
 }
 
@@ -752,7 +772,9 @@ function MapLegend({
 
   const [collapsed, setCollapsed] = useState(false);
 
-  const visible = layers.filter((layer) => visibleLayers[layer.id] ?? false);
+  const legendPriority = (layer: LayerDefinition) => isStationChangeLayer(layer.id) ? 2 : isQuantitativeSurface(layer.id) ? 1 : 0;
+  const visible = layers.filter((layer) => visibleLayers[layer.id] ?? false)
+    .sort((a, b) => legendPriority(b) - legendPriority(a));
 
   const manualItems = Object.entries(manualColorMap ?? {});
 
@@ -790,6 +812,12 @@ function MapLegend({
 
       {visible.map((layer) => {
 
+        if (isStationChangeLayer(layer.id)) return <StationChangeLegend key={layer.id} layer={layer} />;
+
+        if (isFreeFlowChangeLayer(layer.id)) return <FreeFlowChangeLegend key={layer.id} layer={layer} />;
+        if (isResponseTimeLayer(layer.id)) return <ResponseTimeLegend key={layer.id} layer={layer} />;
+        if (isPredictionLayer(layer.id)) return <PredictionLegend key={layer.id} layer={layer} />;
+
         const items = legendItems(layer);
 
         const visibleItems = items.slice(0, 12);
@@ -798,11 +826,9 @@ function MapLegend({
 
           <div className="legend-layer" key={layer.id}>
 
-            <h3>{layer.label}</h3>
+            <h3>{layerDisplayName(layer)}</h3>
 
-            {(layer.id.endsWith("_mvc_freeflow_change") || isStationChangeLayer(layer.id)) && <p className="legend-stretch">Revised allocation vs existing-service baseline. Free-flow travel time, excluding dispatch and turnout.</p>}
-
-            {layer.sizeBy && <p className="legend-stretch">{isStationChangeLayer(layer.id) ? "Arrow direction: down = faster, up = slower. Symbol size:" : "Circle size:"} absolute travel-time change. Classes: ≤10, &gt;10–30, &gt;30–60, and &gt;60 seconds.</p>}
+            {layer.sizeBy && <p className="legend-stretch">Circle size: absolute travel-time change. Classes: ≤10, &gt;10–30, &gt;30–60, and &gt;60 seconds.</p>}
 
             {layer.legend?.type === "ramp" ? (
 
@@ -842,7 +868,7 @@ function MapLegend({
 
                   <span className="legend-item" key={`${layer.id}-${item.label}`}>
 
-                    {isStationChangeLayer(layer.id) ? <StationChangeSymbol status={item.label} /> : <span className={layer.kind === "line" ? "legend-line" : "legend-swatch"} style={{ background: layer.kind === "line" ? undefined : item.color, borderColor: item.color }} />}
+                    <span className={layer.kind === "line" ? "legend-line" : "legend-swatch"} style={{ background: layer.kind === "line" ? undefined : item.color, borderColor: item.color }} />
 
                     <span>{item.label}</span>
 
@@ -1001,6 +1027,17 @@ function MapPanel({
   const [basemapMode, setBasemapMode] = useState<BasemapMode>("osm");
 
   const [basemapMenuOpen, setBasemapMenuOpen] = useState(false);
+  const predictionVisible = layers.some(layer => isPredictionLayer(layer.id) && visibleLayers[layer.id]);
+
+  useEffect(() => {
+    if (!map.current || !mapReady) return;
+    // Quiet only the background map; prediction colors and values stay untouched.
+    const quietBasemap = basemapMode === "3d" || predictionVisible;
+    map.current.setPaintProperty("openstreetmap", "raster-saturation", quietBasemap ? -0.85 : 0);
+    map.current.setPaintProperty("openstreetmap", "raster-contrast", quietBasemap ? -0.15 : 0);
+    map.current.setPaintProperty("openstreetmap", "raster-brightness-min", quietBasemap ? 0.12 : 0);
+    map.current.setPaintProperty("openstreetmap", "raster-brightness-max", quietBasemap ? 0.98 : 1);
+  }, [basemapMode, predictionVisible, mapReady]);
 
   useEffect(() => {
 
@@ -1044,12 +1081,7 @@ function MapPanel({
 
     const currentMap = map.current;
 
-    // Reuse the existing tiles with a quieter palette so 3D geometry stands out.
     const is3D = basemapMode === "3d";
-    currentMap.setPaintProperty("openstreetmap", "raster-saturation", is3D ? -0.85 : 0);
-    currentMap.setPaintProperty("openstreetmap", "raster-contrast", is3D ? -0.15 : 0);
-    currentMap.setPaintProperty("openstreetmap", "raster-brightness-min", is3D ? 0.12 : 0);
-    currentMap.setPaintProperty("openstreetmap", "raster-brightness-max", is3D ? 0.98 : 1);
 
     if (is3D) {
 
@@ -1117,6 +1149,10 @@ function MapPanel({
 
       });
 
+      layers.filter(layer => isQuantitativeSurface(layer.id) && visibleLayers[layer.id]).forEach(layer => {
+        const ids = layer.kind === "raster" ? [`${layer.id}-raster`] : renderedLayerIds(layer);
+        ids.forEach(id => { if (currentMap.getLayer(id)) currentMap.moveLayer(id); });
+      });
       bringReferenceLayersToFront(currentMap);
 
     };
@@ -1341,12 +1377,14 @@ function MapPanel({
       }
 
       const layerId = String(feature.source);
+      const content = popupHtml(layerId, feature.properties, layers.find(layer => layer.id === layerId)?.scenario);
+      const gridPopupHeight = Math.max(120, Math.floor(currentMap.getContainer().clientHeight / 2) - 30);
 
       popup = new maplibregl.Popup({ maxWidth: "360px" })
 
         .setLngLat(event.lngLat)
 
-        .setHTML(popupHtml(layerId, feature.properties))
+        .setHTML(isTimeGridLayer(layerId) ? `<div style="max-height:${gridPopupHeight}px;overflow-y:auto">${content}</div>` : content)
 
         .addTo(currentMap);
       popup.on("close", clearHighlight);
@@ -1529,11 +1567,11 @@ function LayerRow({
 
         <input type="checkbox" checked={checked} onChange={(event) => onToggle(event.target.checked)} />
 
-        <span className="swatch" style={{ background: layer.color ?? "#64748b" }} />
+        <span className="swatch" style={{ background: isFreeFlowChangeLayer(layer.id) ? "linear-gradient(90deg, #31a354, #e2e8f0, #f97316)" : isResponseTimeLayer(layer.id) ? `linear-gradient(90deg, ${responseTimeBands(layer.id).map(band => band.color).join(", ")})` : isPredictionLayer(layer.id) && layer.legend ? `linear-gradient(90deg, ${layer.legend.colors.join(", ")})` : layer.color ?? "#64748b" }} />
 
-        <span>{indented && layer.groupLabel ? layer.groupLabel : layer.label}</span>
+        <span title={layerDisplayName(layer)}>{layerDisplayName(layer, indented)}</span>
 
-        <small>{layer.featureCount.toLocaleString()}</small>
+        <small title={isPredictionLayer(layer.id) ? "Valid raster cells, not incident counts" : undefined}>{layer.featureCount.toLocaleString()}{isPredictionLayer(layer.id) ? " cells" : ""}</small>
 
       </label>
 
@@ -1635,11 +1673,12 @@ function ContextInformationPanel({ data }: { data?: ContextInfoData }) {
 
       ) : <p className="small">Incident composition is not available.</p>}
 
-      <ExistingMetricLineChart title="Existing severity-weighted free-flow travel time" values={travel} />
+      <ExistingMetricLineChart title="Modeled free-flow travel time · severity weighted" values={travel} />
 
-      <ExistingMetricLineChart title="Existing incident-weighted average response time" values={response} />
+      <ExistingMetricLineChart title="Recorded response time · incident weighted" values={response} />
 
-      <h3>Average existing travel and response time by fire station</h3>
+      <h3>Existing averages by station</h3>
+      <p className="chart-note">Free-flow travel is modeled and severity weighted. Recorded response times average the station’s grid means equally; the network response chart above weights by incident count.</p>
 
       {combinedStationRows.length > 0 ? (
 
@@ -1649,7 +1688,7 @@ function ContextInformationPanel({ data }: { data?: ContextInfoData }) {
 
             <thead>
 
-              <tr><th>Station</th><th>Free-flow time</th><th>MVC response</th><th>Non-MVC response</th></tr>
+              <tr><th>Station</th><th>Modeled free-flow</th><th>MVC recorded response</th><th>Non-MVC recorded response</th></tr>
 
             </thead>
 
@@ -1854,6 +1893,26 @@ export function App() {
 
   const [visibleLayers, setVisibleLayers] = useState<Record<string, boolean>>({});
 
+  function toggleLayer(layerId: string, checked: boolean) {
+    setVisibleLayers(current => {
+      const next = { ...current };
+      // Overlapping quantitative surfaces would produce misleading blended colors.
+      if (checked && isQuantitativeSurface(layerId)) {
+        Object.keys(next).filter(isQuantitativeSurface).forEach(id => { next[id] = false; });
+      }
+      const selectedLayer = layers.find(layer => layer.id === layerId);
+      if (checked && isPredictionLayer(layerId)) {
+        // Preserve reference outlines/points, but remove colored underlays from the raster.
+        layers.filter(hasThematicFill)
+          .forEach(layer => { next[layer.id] = false; });
+      } else if (checked && selectedLayer && hasThematicFill(selectedLayer)) {
+        Object.keys(next).filter(isPredictionLayer).forEach(id => { next[id] = false; });
+      }
+      next[layerId] = checked;
+      return next;
+    });
+  }
+
   const [workspace, setWorkspace] = useState<Workspace>("context");
 
   const [attributeLayerId, setAttributeLayerId] = useState<string | null>(null);
@@ -1919,7 +1978,8 @@ export function App() {
       .then((manifest: { layers: LayerDefinition[] }) => {
         if (!Array.isArray(manifest.layers) || !manifest.layers.length) throw new Error("No layers available");
         const webLayers = manifest.layers.map(layer => ({ ...layer,
-          label: displayLabel(layer.label),
+          label: isResponseTimeLayer(layer.id) ? `Existing ${responseTimeCategory(layer.id)} response time` : displayLabel(isFreeFlowChangeLayer(layer.id) ? layer.label.replace("MVC free-flow change grids", "MVC travel-time change by grid") : layer.label),
+          ...(isResponseTimeLayer(layer.id) ? { opacity: 0.82, lineWidth: 0.5, lineOpacity: 0.2 } : {}),
           groupLabel: layer.groupLabel ? displayLabel(layer.groupLabel) : undefined,
           scenarioTitle: layer.scenarioTitle ? displayLabel(layer.scenarioTitle) : undefined,
           url: /^https?:\/\//.test(layer.url) ? layer.url : assetUrl(layer.url),
@@ -2085,6 +2145,7 @@ export function App() {
           <p className="eyebrow">{workspaceCopy[workspace].title}</p>
 
           {workspaceCopy[workspace].description && <h2>{workspaceCopy[workspace].description}</h2>}
+          <TimeDefinitions workspace={workspace} />
 
           {(workspace === "context" || workspace === "historical" || workspace === "ml") && (
 
@@ -2110,7 +2171,7 @@ export function App() {
 
                         checked={visibleLayers[row.layer.id] ?? false}
 
-                        onToggle={(checked) => setVisibleLayers({ ...visibleLayers, [row.layer.id]: checked })}
+                        onToggle={(checked) => toggleLayer(row.layer.id, checked)}
 
                         onTable={() => setAttributeLayerId(row.layer.id)}
 
@@ -2132,7 +2193,7 @@ export function App() {
 
                             checked={visibleLayers[layer.id] ?? false}
 
-                            onToggle={(checked) => setVisibleLayers({ ...visibleLayers, [layer.id]: checked })}
+                            onToggle={(checked) => toggleLayer(layer.id, checked)}
 
                             onTable={() => setAttributeLayerId(layer.id)}
 
@@ -2172,7 +2233,7 @@ export function App() {
 
                               checked={visibleLayers[layer.id] ?? false}
 
-                              onToggle={(checked) => setVisibleLayers({ ...visibleLayers, [layer.id]: checked })}
+                              onToggle={(checked) => toggleLayer(layer.id, checked)}
 
                               onTable={() => setAttributeLayerId(layer.id)}
 
