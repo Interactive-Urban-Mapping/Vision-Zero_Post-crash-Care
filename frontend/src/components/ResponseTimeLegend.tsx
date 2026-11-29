@@ -40,12 +40,6 @@ export function ResponseTimeLegend({ layer }: { layer: LayerDefinition }) {
         {!!summary?.missing && <tr><th scope="row"><span className="change-band-label"><span className="legend-swatch" style={{ background: RESPONSE_TIME_NO_DATA_COLOR }} />No recorded average</span></th><td>{countLabel(summary.missing)}</td></tr>}
       </tbody>
     </table>
-    <p className="change-caption" role="status">{summary ? `${summary.total.toLocaleString()} represented grids · same minute bands for MVC and Non-MVC.` : current?.error ? "Grid counts unavailable. Color scale still applies." : "Loading grid counts…"}</p>
-    <details className="change-explanation">
-      <summary>How to read this layer</summary>
-      <p>Each cell averages the study’s historical response-time records, which were preprocessed to cap extreme values. These are recorded response values, rather than modeled free-flow travel estimates. The minute bands describe the data; they are not service targets.</p>
-      <p>Percentages count represented grids equally, not incidents. A grid with few incidents can have a less stable average. Click a grid for its incident count and median.</p>
-      <p>Only one response-time or travel-time-change grid is shown at a time. Select the other category to compare using the same minute bands. Areas without a grid are not zero response time.</p>
-    </details>
+    <p className="change-caption" role="status">{summary ? `${summary.total.toLocaleString()} grids` : current?.error ? "Grid counts unavailable." : "Loading grid counts…"}</p>
   </section>;
 }

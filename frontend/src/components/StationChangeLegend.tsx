@@ -60,13 +60,6 @@ export function StationChangeLegend({ layer }: { layer: LayerDefinition }) {
       </div>)}</div>
       <p className="station-size-note">Same size scale for both directions.</p>
     </div>
-    {(!current?.counts || current.error) && <p className="change-caption" role="status">{current?.error ? "Station counts unavailable. Symbol key still applies." : "Loading station counts…"}</p>}
-    <details className="change-explanation">
-      <summary>What this comparison means</summary>
-      <p>{current?.counts ? `${current.total} stations. ` : ""}Counts describe stations, not incidents or the share of demand. Each marker compares a revised station average with its existing-service baseline; assigned demand and territory can change.</p>
-      <p>{layer.workspace === "historical" ? "Historical averages use incident count × operational complexity (severity) as weights." : "RF and XGB averages use predicted demand as weights."} Free-flow travel excludes traffic delays, dispatch and crew turnout.</p>
-      <p>Station improvement = existing − revised average, in seconds. A positive improvement means faster travel.</p>
-      <p>The cross means an MVC average is unavailable for comparison; it does not mean zero travel time. Size ranges are a rounded guide to the absolute difference in seconds. Click a station symbol for the underlying values.</p>
-    </details>
+    {(!current?.counts || current.error) && <p className="change-caption" role="status">{current?.error ? "Station counts unavailable." : "Loading station counts…"}</p>}
   </section>;
 }

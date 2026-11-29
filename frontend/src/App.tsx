@@ -2145,7 +2145,7 @@ export function App() {
           <p className="eyebrow">{workspaceCopy[workspace].title}</p>
 
           {workspaceCopy[workspace].description && <h2>{workspaceCopy[workspace].description}</h2>}
-          <TimeDefinitions workspace={workspace} />
+          {workspace === "context" && <TimeDefinitions />}
 
           {(workspace === "context" || workspace === "historical" || workspace === "ml") && (
 
